@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dormitorio</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      html,
+      body {
+        height: 100%;
+        width: 100%;
+        overflow: hidden;
+        background: #0b0f19;
+        color: #e5e7eb;
+        font-family:
+          system-ui,
+          -apple-system,
+          Segoe UI,
+          Roboto,
+          sans-serif;
+      }
+      #canvas {
+        position: absolute;
+        inset: 0;
+        z-index: 0;
+        display: block;
+      }
+
+      #ui {
+        position: absolute;
+        inset: 0;
+        z-index: 20;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 20px;
+        pointer-events: none;
+      }
+
+      .panel {
+        pointer-events: auto;
+        align-self: flex-start;
+        background: rgba(11, 15, 25, 0.75);
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 10px;
+        padding: 14px 18px;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        min-width: 240px;
+      }
+
+      .panel h2 {
+        margin: 0;
+        font-size: 15px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: #93c5fd;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        padding-bottom: 6px;
+        margin-bottom: 6px;
+      }
+
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      label {
+        font-size: 13px;
+        color: #cbd5e1;
+        flex: 1;
+        cursor: pointer;
+        user-select: none;
+      }
+      label small {
+        display: block;
+        font-size: 11px;
+        color: #64748b;
+        margin-top: 2px;
+      }
+
+      button {
+        pointer-events: auto;
+        background: rgba(59, 130, 246, 0.15);
+        border: 1px solid rgba(59, 130, 246, 0.4);
+        color: #93c5fd;
+        padding: 8px 14px;
+        border-radius: 6px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s;
+      }
+      button:hover {
+        background: rgba(59, 130, 246, 0.3);
+        border-color: #60a5fa;
+        color: #bfdbfe;
+      }
+      button.active {
+        background: #3b82f6;
+        border-color: #3b82f6;
+        color: #fff;
+      }
+      button.secondary {
+        background: rgba(255, 255, 255, 0.05);
+        border-color: rgba(255, 255, 255, 0.15);
+        color: #cbd5e1;
+      }
+      button.secondary:hover {
+        background: rgba(255, 255, 255, 0.1);
+      }
+
+      .hint {
+        align-self: flex-end;
+        text-align: right;
+        font-size: 12px;
+        color: #64748b;
+        line-height: 1.5;
+        max-width: 250px;
+        pointer-events: none;
+      }
+
+      #loader {
+        position: absolute;
+        inset: 0;
+        z-index: 30;
+        background: #0b0f19;
+        display: grid;
+        place-items: center;
+        transition: opacity 0.4s ease;
+      }
+      #loader.hidden {
+        opacity: 0;
+        pointer-events: none;
+      }
+      .spinner {
+        width: 44px;
+        height: 44px;
+        border: 3px solid rgba(255, 255, 255, 0.08);
+        border-top-color: #3b82f6;
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      #loader p {
+        margin-top: 12px;
+        font-size: 14px;
+        color: #94a3b8;
+      }
+
+      .chip {
+        font-size: 11px;
+        padding: 2px 8px;
+        border-radius: 4px;
+        background: rgba(59, 130, 246, 0.12);
+        color: #3b82f6;
+        border: 1px solid rgba(59, 130, 246, 0.35);
+        margin-left: auto;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="canvas"></div>
+
+    <div id="ui">
+      <div class="panel">
+        <div
+          style="
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+          "
+        >
+          <h2>Visor 3D — Room</h2>
+          <span class="chip">Room.gltf (original)</span>
+        </div>
+
+        <div class="row">
+          <input type="checkbox" id="cut" />
+          <label for="cut">
+            <strong>Corte por el medio</strong>
+            <small
+              >Secciona el modelo con un plano vertical para ver el
+              interior</small
+            >
+          </label>
+        </div>
+
+        <button id="btnReset" class="secondary">Reset cámara</button>
+        <button id="btnTex" class="secondary">
+          Texturas reales (Room.gltf)
+        </button>
+      </div>
+
+      <div class="hint">
+        🖱️ Izquierdo: rotar &nbsp;|&nbsp; Derecho: mover &nbsp;|&nbsp; Rueda:
+        zoom
+      </div>
+    </div>
+
+    <div id="loader">
+      <div class="spinner"></div>
+      <p>Cargando Room.gltf con texturas reales…</p>
+    </div>
+
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://unpkg.com/three@0.168.0/build/three.module.js",
+          "three/addons/": "https://unpkg.com/three@0.168.0/examples/jsm/"
+        }
+      }
+    </script>
+
+    <script type="module">
+      import * as THREE from "three";
+      import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+      import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+
+      const canvas = document.getElementById("canvas");
+      const loaderEl = document.getElementById("loader");
+      const cutCheckbox = document.getElementById("cut");
+
+      // ---------- Plano de corte ----------
+      const cutPlane = new THREE.Plane(new THREE.Vector3(1, 0, 0), 0); // X = const
+      let cutEnabled = false;
+
+      // ---------- Escena ----------
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0b0f19);
+      scene.fog = new THREE.Fog(0x0b0f19, 6, 50);
+
+      const camera = new THREE.PerspectiveCamera(
+        45,
+        window.innerWidth / window.innerHeight,
+        0.1,
+        100,
+      );
+      camera.position.set(8, 4, 8);
+
+      const renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        powerPreference: "high-performance",
+      });
+      renderer.setPixelRatio(window.devicePixelRatio);
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.clippingPlanes = [cutPlane];
+      renderer.localClippingEnabled = true;
+      canvas.appendChild(renderer.domElement);
+
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.05;
+      controls.minDistance = 1;
+      controls.maxDistance = 80;
+
+      // ---------- Luces ----------
+      const ambient = new THREE.AmbientLight(0xffffff, 0.5);
+      scene.add(ambient);
+
+      const dir = new THREE.DirectionalLight(0xffffff, 1.4);
+      dir.position.set(6, 8, 5);
+      dir.castShadow = true;
+      dir.shadow.mapSize.width = 2048;
+      dir.shadow.mapSize.height = 2048;
+      dir.shadow.camera.near = 0.5;
+      dir.shadow.camera.far = 50;
+      dir.shadow.bias = -0.0005;
+      scene.add(dir);
+
+      const fill = new THREE.PointLight(0x3b82f6, 0.5);
+      fill.position.set(-6, 2, -4);
+      scene.add(fill);
+
+      // ---------- Referencia de suelo ----------
+      const grid = new THREE.GridHelper(40, 40, 0x1e293b, 0x0f172a);
+      grid.position.y = -0.01;
+      scene.add(grid);
+
+      // ---------- Cargar modelo ----------
+      const loader = new GLTFLoader();
+      let model = null;
+      let modelBox = null;
+
+      function applyClipping(enabled) {
+        cutEnabled = enabled;
+        if (!model) return;
+        const planes = enabled ? [cutPlane] : [];
+        model.traverse((child) => {
+          if (child.isMesh) {
+            const mats = Array.isArray(child.material)
+              ? child.material
+              : [child.material];
+            mats.forEach((m) => {
+              if (m) m.clippingPlanes = planes;
+            });
+          }
+        });
+      }
+
+      loader.load(
+        "./Room.gltf",
+        (gltf) => {
+          model = gltf.scene;
+          model.traverse((child) => {
+            if (child.isMesh) {
+              child.castShadow = true;
+              child.receiveShadow = true;
+              // asegurar que use clipping si está activo
+              if (cutEnabled) {
+                const mats = Array.isArray(child.material)
+                  ? child.material
+                  : [child.material];
+                mats.forEach((m) => {
+                  if (m) m.clippingPlanes = [cutPlane];
+                });
+              }
+            }
+          });
+          scene.add(model);
+
+          // Calcular bounding box para centrar cámara y plano de corte
+          modelBox = new THREE.Box3().setFromObject(model);
+          const center = modelBox.getCenter(new THREE.Vector3());
+          const size = modelBox.getSize(new THREE.Vector3());
+          const maxDim = Math.max(size.x, size.y, size.z);
+
+          // Plano de corte en el centro X del modelo
+          cutPlane.constant = center.x;
+          cutPlane.normal.set(1, 0, 0);
+
+          // Posicionar cámara para ver todo el modelo
+          const fovRad = (camera.fov * Math.PI) / 180;
+          const fitDist = maxDim / (2 * Math.tan(fovRad / 2)) / camera.aspect;
+          const distance = Math.max(fitDist, maxDim) * 1.5;
+          camera.position.set(
+            center.x + distance * 0.6,
+            center.y + distance * 0.35,
+            center.z + distance,
+          );
+          controls.target.copy(center);
+          controls.minDistance = maxDim * 0.2;
+          controls.maxDistance = maxDim * 5;
+          controls.update();
+
+          loaderEl.classList.add("hidden");
+        },
+        undefined,
+        (err) => {
+          console.error(err);
+          loaderEl.querySelector("p").textContent =
+            "Error cargando Room.gltf. Sirve esta carpeta con un servidor HTTP.";
+        },
+      );
+
+      // ---------- Controles UI ----------
+      cutCheckbox.addEventListener("change", (e) => {
+        applyClipping(e.target.checked);
+      });
+
+      document.getElementById("btnReset").addEventListener("click", () => {
+        if (!modelBox) return;
+        const center = modelBox.getCenter(new THREE.Vector3());
+        const size = modelBox.getSize(new THREE.Vector3());
+        const maxDim = Math.max(size.x, size.y, size.z);
+        const fovRad = (camera.fov * Math.PI) / 180;
+        const fitDist = maxDim / (2 * Math.tan(fovRad / 2)) / camera.aspect;
+        const distance = Math.max(fitDist, maxDim) * 1.5;
+        camera.position.set(
+          center.x + distance * 0.6,
+          center.y + distance * 0.35,
+          center.z + distance,
+        );
+        controls.target.copy(center);
+        controls.update();
+      });
+
+      document.getElementById("btnTex").addEventListener("click", () => {
+        alert(
+          "El modelo cargado es Room.gltf original con sus materiales/texturas embebidas.\n\nNota: este archivo no contiene imágenes de textura externas separadas; usa colores/materiales del propio glTF.",
+        );
+      });
+
+      window.addEventListener("resize", () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      function animate() {
+        requestAnimationFrame(animate);
+        controls.update();
+        renderer.render(scene, camera);
+      }
+      animate();
+    </script>
+  </body>
+</html>
